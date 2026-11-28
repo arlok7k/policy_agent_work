@@ -63,8 +63,13 @@ curl --fail --silent --show-error http://127.0.0.1:8080/api/health
 ```
 
 Open `http://127.0.0.1:8080`. The migration container should exit successfully;
-the remaining normal services should be healthy. The explicit bootstrap creates
-ignored throwaway secret files and **refuses to overwrite** any of them. Do not
+the remaining normal services should be healthy. Long-running containers use
+`unless-stopped`; worker and Beat retry broker connections after outages, while
+HTTP publication remains fail-fast. Restart policies do not repair a merely
+unhealthy container, and the ephemeral broker can lose queued work: monitor
+health and follow the operator's recovery procedures. See [DR-049](../adr/DR-049.md).
+The explicit bootstrap creates ignored throwaway secret files and **refuses to
+overwrite** any of them. Do not
 regenerate them against a retained database: the database password is not
 rotated automatically. See [secrets guidance](../../infra/secrets/README.md).
 
@@ -191,11 +196,19 @@ npm audit --audit-level=low
 ```
 
 For backend checks, install the hash-locked Python 3.15 dependencies and use
-`make check` and `make audit`. Integration/migration tests require explicitly
+`make check` and `make audit`. The backend image uses the separate hash-pinned
+`requirements-runtime.lock` without developer tools; `make lock` regenerates it
+against the full CI lock. See [DR-050](../adr/DR-050.md).
+Integration/migration tests require explicitly
 marked **disposable** PostgreSQL and two Redis instances. The CI-equivalent
 `scripts/ci_isolated_checks.py` additionally requires Linux namespace support,
 `sudo`/`unshare`, and disposable service ports; see
 [configuration](config.md) and the [CI workflow](../../.github/workflows/ci.yml).
+The isolated runner also executes 15 curated security mutations in temporary
+source copies. It fails on survivors, invalid mutations, skipped selections or
+infrastructure errors; `--allow-survivors` is only for an explicitly isolated,
+disposable baseline investigation, not for CI. These mutations are not the
+reviewer's unpublished 43-mutant set and do not prove complete security coverage.
 Never point test or migration-reversal commands at a persistent database.
 
 ## Production preparation is operator work

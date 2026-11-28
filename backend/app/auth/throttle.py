@@ -31,16 +31,16 @@ def _lock_bucket(db: Session, value: bytes, settings: Settings) -> LoginThrottle
 def acquire_buckets(
     db: Session, settings: Settings, username: str, ip: IPv4Address | IPv6Address
 ) -> list[LoginThrottle]:
-    # Every caller locks the IP bucket before the account bucket. This gives a
-    # consistent lock order without allocating new accounts for a blocked IP.
+    # Lock the source before the username/source pair, consistently for login
+    # and step-up. A global username bucket would let one source lock out the
+    # same user everywhere. Length-prefix the username to make the pair unique.
     source_digest = credential_digest(settings.session_signing_secret, "throttle-ip", str(ip))
-    account_digest = credential_digest(
-        settings.session_signing_secret, "throttle-account", username
-    )
+    pair = f"{len(username)}:{username}:{ip}"
+    pair_digest = credential_digest(settings.session_signing_secret, "throttle-account-ip", pair)
     source = _lock_bucket(db, source_digest, settings)
-    if blocked([source], settings) or source_digest == account_digest:
+    if blocked([source], settings) or source_digest == pair_digest:
         return [source]
-    return [source, _lock_bucket(db, account_digest, settings)]
+    return [source, _lock_bucket(db, pair_digest, settings)]
 
 
 def blocked(buckets: list[LoginThrottle], settings: Settings) -> bool:

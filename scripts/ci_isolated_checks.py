@@ -121,7 +121,9 @@ def _inside() -> None:
     if make is None:
         raise RuntimeError("make is required for CI checks")
     # Fixed arguments and a resolved executable; there is no shell interpolation.
-    os.execv(make, [make, "check", f"PYTHON={sys.executable}"])  # noqa: S606
+    os.execv(  # noqa: S606
+        make, [make, "check", "security-mutations", f"PYTHON={sys.executable}"]
+    )
 
 
 async def _run(args: argparse.Namespace) -> int:

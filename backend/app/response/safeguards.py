@@ -118,6 +118,8 @@ def _rules(rules: tuple[object, ...]) -> tuple[set[str], tuple[Network, ...]] | 
                 return None
             agents.add(agent)
         elif kind == "network":
+            if "%" in value:
+                return None
             try:
                 networks.append(ip_network(value, strict=True))
             except ValueError:

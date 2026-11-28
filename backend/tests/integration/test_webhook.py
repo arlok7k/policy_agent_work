@@ -18,11 +18,13 @@ from celery import Celery
 from celery.contrib.testing.worker import start_worker
 from celery.signals import task_postrun
 from kombu.exceptions import OperationalError
+from pydantic import SecretStr
 from redis import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import create_engine, text
 
 from app.core.logging import logger
+from app.jobs.celery_app import create_celery
 from app.main import app
 from tests.sensitive import Redacted, SecretAwareTestClient, assert_not_disclosed, reveal
 
@@ -186,6 +188,22 @@ def test_missing_or_bad_signature_has_no_side_effects_and_logs_attempt(
         logger.removeHandler(caplog.handler)
 
 
+def test_well_formed_incorrect_signature_is_rejected_without_side_effects(
+    webhook: WebhookHarness,
+) -> None:
+    body = _body()
+    headers = _headers(webhook.signing, body)
+    original = headers["X-Webhook-Signature"]
+    assert isinstance(original, Redacted)
+    replacement = "0" if original.reveal()[7] != "0" else "1"
+    forged = Redacted("sha256=" + replacement + original.reveal()[8:])
+    headers["X-Webhook-Signature"] = forged
+    response = webhook.client.post("/api/alerts/webhook", content=body, headers=headers)
+    assert response.status_code == 401
+    assert _counts(webhook) == (0, 0, 0)
+    assert_not_disclosed("Webhook rejection", response.text, webhook.signing, original, forged)
+
+
 def test_replay_and_concurrent_replay_do_not_enqueue_again(webhook: WebhookHarness) -> None:
     body = _body()
     event_id = uuid4()
@@ -292,6 +310,36 @@ def test_unreachable_redis_uses_configured_retry_hint(
         assert _counts(webhook) == (0, 0, 0)
     finally:
         unreachable.close()
+
+
+def test_unreachable_broker_fails_closed_without_retrying_publication(
+    webhook: WebhookHarness, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A missing Unix socket cannot reach a network or an unrelated Redis server.
+    unavailable_url = f"redis+socket://{tmp_path / 'missing.sock'}"
+    settings = app.state.pb2_settings.model_copy(
+        update={"celery_broker_url": SecretStr(unavailable_url)}
+    )
+    unavailable = create_celery(settings, app.state.pb3_settings)
+    body = _body()
+    headers = _headers(webhook.signing, body)
+    try:
+        started = time.monotonic()
+        with monkeypatch.context() as patch:
+            # Celery gives this environment variable precedence over its constructor.
+            patch.setenv("CELERY_BROKER_URL", unavailable_url)
+            patch.setitem(app.state._state, "celery", unavailable)
+            response = webhook.client.post("/api/alerts/webhook", content=body, headers=headers)
+        assert time.monotonic() - started < 10
+        assert response.status_code == 503
+        assert response.headers["Retry-After"] == "30"
+        assert _counts(webhook) == (0, 0, 1)
+        assert (
+            webhook.client.post("/api/alerts/webhook", content=body, headers=headers).status_code
+            == 409
+        )
+    finally:
+        unavailable.close()
 
 
 def test_ambiguous_publication_failure_keeps_reservation(

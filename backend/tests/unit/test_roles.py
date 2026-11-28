@@ -4,10 +4,11 @@ import secrets
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException, Request
 
-from app.auth.roles import require_roles
+from app.auth.roles import operation_roles, require_roles
 from app.auth.session import SessionIdentity
+from app.core.exceptions import Unavailable
 
 
 def identity(role: str) -> SessionIdentity:
@@ -40,6 +41,17 @@ def test_unconfigured_role_guard_is_rejected(roles: tuple[str, ...]) -> None:
         require_roles(*roles)
 
 
+@pytest.mark.parametrize("configured", [None, ()])
+def test_missing_or_empty_operation_rules_return_unavailable(
+    configured: tuple[str, ...] | None,
+) -> None:
+    app = FastAPI()
+    app.state.legacy_policy = {} if configured is None else {"response_request": configured}
+    request = Request({"type": "http", "app": app})
+    with pytest.raises(Unavailable):
+        operation_roles(request, "response_request")
+
+
 def test_legacy_policy_is_immutable_and_contains_specified_admin_rules() -> None:
     from app.auth.legacy_policy import load_legacy_policy
 
@@ -68,3 +80,20 @@ def test_invalid_legacy_policy_fails_closed(tmp_path: object, content: str) -> N
     path.write_text(content, encoding="utf-8")
     with pytest.raises(RuntimeError, match="invalid"):
         load_legacy_policy(path)
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        ("response_request", ("analyst", "senior_analyst", "admin")),
+        ("response_decide", ("senior_analyst", "admin")),
+        ("response_rollback", ("senior_analyst", "admin")),
+        ("response_kill_switch", ("senior_analyst", "admin")),
+    ],
+)
+def test_response_legacy_operations_have_exact_roles(
+    operation: str, expected: tuple[str, ...]
+) -> None:
+    from app.auth.legacy_policy import load_legacy_policy
+
+    assert load_legacy_policy()[operation] == expected
