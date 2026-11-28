@@ -69,7 +69,9 @@ def _seed_login_buckets(api: PB2API) -> None:
         credential_digest(settings.session_signing_secret, "throttle-ip", "127.0.0.1").hex()
     )
     account = Redacted(
-        credential_digest(settings.session_signing_secret, "throttle-account", "analyst").hex()
+        credential_digest(
+            settings.session_signing_secret, "throttle-account-ip", "7:analyst:127.0.0.1"
+        ).hex()
     )
     _seed_bucket(api, bytes.fromhex(source.reveal()), 120, failures=1)
     _seed_bucket(api, bytes.fromhex(account.reveal()), 120, failures=1)
