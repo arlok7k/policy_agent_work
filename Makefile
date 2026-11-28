@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: install lint typecheck test check audit lock migrate seed-dev openapi openapi-check
+.PHONY: install lint typecheck test check security-mutations audit lock migrate seed-dev openapi openapi-check
 
 install:
 	$(PYTHON) -m pip install --require-hashes -r requirements.lock
@@ -22,6 +22,10 @@ openapi-check:
 	PYTHONPATH=backend $(PYTHON) scripts/export_openapi.py --check
 
 check: lint typecheck openapi-check test
+
+# Requires a no-IP namespace and explicitly disposable PostgreSQL/Redis services.
+security-mutations:
+	$(PYTHON) -m scripts.security_mutations
 
 migrate:
 	PYTHONPATH=backend $(PYTHON) -m alembic upgrade head

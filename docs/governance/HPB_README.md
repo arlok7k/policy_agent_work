@@ -196,6 +196,11 @@ marked **disposable** PostgreSQL and two Redis instances. The CI-equivalent
 `scripts/ci_isolated_checks.py` additionally requires Linux namespace support,
 `sudo`/`unshare`, and disposable service ports; see
 [configuration](config.md) and the [CI workflow](../../.github/workflows/ci.yml).
+The isolated runner also executes 15 curated security mutations in temporary
+source copies. It fails on survivors, invalid mutations, skipped selections or
+infrastructure errors; `--allow-survivors` is only for an explicitly isolated,
+disposable baseline investigation, not for CI. These mutations are not the
+reviewer's unpublished 43-mutant set and do not prove complete security coverage.
 Never point test or migration-reversal commands at a persistent database.
 
 ## Production preparation is operator work

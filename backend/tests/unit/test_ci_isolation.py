@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import errno
 import socket
+import sys
 from typing import Any
 
 import pytest
@@ -47,6 +48,24 @@ def test_network_preflight_fails_closed_on_routable_or_unexpected_state(
     monkeypatch.setattr(socket, "socket", lambda *args, **kwargs: Probe(error, []))
     with pytest.raises(RuntimeError, match="network"):
         ci_isolated_checks._assert_no_ip_routing()
+
+
+def test_isolated_ci_runs_mutations_after_the_normal_checks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(ci_isolated_checks, "_assert_no_ip_routing", lambda: None)
+    monkeypatch.setattr(ci_isolated_checks.shutil, "which", lambda name: "/usr/bin/make")
+    monkeypatch.setattr(
+        ci_isolated_checks.os, "execv", lambda path, args: calls.append((path, args))
+    )
+    ci_isolated_checks._inside()
+    assert calls == [
+        (
+            "/usr/bin/make",
+            ["/usr/bin/make", "check", "security-mutations", f"PYTHON={sys.executable}"],
+        )
+    ]
 
 
 def test_ci_requires_explicit_disposable_confirmation(monkeypatch: pytest.MonkeyPatch) -> None:
