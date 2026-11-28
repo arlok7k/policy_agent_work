@@ -13,7 +13,7 @@ starting. Configuration failures do not print supplied values.
 | `DATABASE_URL` / `DATABASE_URL_FILE` | Exactly one | SQLAlchemy PostgreSQL URL using `postgresql+psycopg`. The URL may contain credentials and is treated as secret. |
 | `SESSION_SIGNING_SECRET` / `SESSION_SIGNING_SECRET_FILE` | Exactly one | Cryptographically random secret with at least 32 bytes of entropy, supplied by an operator. |
 | `SESSION_TTL_SECONDS` | Yes | Positive session lifetime; example 28800. |
-| `LOGIN_FAILURE_LIMIT`, `LOGIN_WINDOW_SECONDS` | Yes | Positive per-source and per-account failure limit and window; examples 5 and 60. |
+| `LOGIN_FAILURE_LIMIT`, `LOGIN_WINDOW_SECONDS` | Yes | Positive per-source-IP and per-normalized-username/IP failure limit and window; examples 5 and 60. There is no global username hard lock; see [DR-051](../adr/DR-051.md). |
 | `PASSWORD_MIN_CHARS`, `PASSWORD_MAX_CHARS` | Yes | Positive password policy bounds; examples 14 and 1024, with minimum no greater than maximum. |
 | `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` | Yes | Positive pagination bounds; example 50 and 100, with default no greater than maximum. |
 | `USERNAME_MAX_CHARS` | Yes | Positive upper bound for normalized usernames; example 128. |
