@@ -26,6 +26,9 @@ CI run or this report does not constitute owner approval.
   test UUID spelling that triggered a secret-scanner false positive.
 - **PB4-FIX-12:** Record decisions, implementation evidence, deviations,
   remaining risks and the unchanged human gate.
+- **PB4-FIX-13:** Keep throwaway CSRF tokens and HMAC signatures out of failing
+  pytest assertion diagnostics, and force the actual crypto tests to fail in
+  subprocesses to verify the failure output.
 
 ## Tests run and results
 
@@ -46,8 +49,14 @@ CI run or this report does not constitute owner approval.
   representative role matrix and fail-closed policy tests also passed.
 - **HMAC and CSRF:** The webhook unit/integration and CSRF files passed
   **28 tests** with IP networking disabled. The later UUID fixture-only change
-  passed **7 focused tests**. Spies verify use of `compare_digest`; they are
-  not empirical timing measurements or a proof of hardware timing behavior.
+  passed **7 focused tests**. Forced failures in the actual CSRF and HMAC tests
+  then exposed throwaway values in three of four diagnostic probes. After moving
+  unwrapping outside assertions, the crypto and output suites passed **17
+  tests** without disclosure. An intermediate probe expectation assumed every
+  pytest assertion prints `AssertionError`; accepting its actual `assert False`
+  diagnostic corrected that separate test-format issue. Spies verify use of
+  `compare_digest`; they are not empirical timing measurements or a proof of
+  hardware timing behavior.
 - **Connector/test isolation:** The original socket guard missed direct
   `_socket` and asyncio paths: the three new guard tests failed first and
   passed after the fix. The expanded connector/guard suite passed **21 tests**.
@@ -96,16 +105,16 @@ CI run or this report does not constitute owner approval.
   This venv is not a Docker image; the real image check is in Compose CI.
 - **Full backend gate:** `CI_DISPOSABLE_SERVICES=1 <python315>
   scripts/ci_isolated_checks.py --postgres-port 15432 --broker-port 16379
-  --cache-port 16380` passed Ruff, formatting, mypy, OpenAPI and **538 tests**,
+  --cache-port 16380` passed Ruff, formatting, mypy, OpenAPI and **542 tests**,
   then killed **15/15** curated mutations in the same no-IP namespace. The
-  final local working-tree run included the UUID fixture-only follow-up and
-  staged documentation; inspect final PR-head CI separately.
+  final local working-tree run included the UUID and output-redaction follow-ups;
+  inspect final PR-head CI separately.
 - **Frontend and audits:** Local Node 22.22.3 passed `npm ci`, ESLint,
   type-check, **23 Vitest tests**, production build and `npm audit` with zero
   vulnerabilities. Vite retained a non-failing chunk-size warning. Local
   pre-commit Ruff/format/mypy hooks passed. `make audit` found no known Python
   vulnerabilities and no unknown licenses; its initial secret scan flagged a
-  nonsecret fixed UUID literal, and the unchanged scanner then passed on 349
+  nonsecret fixed UUID literal, and the unchanged scanner then passed on 350
   tracked/staged files after constructing the fixture instead. Relative links in
   ten changed documents resolved, and five guide shell blocks passed `bash -n`.
   LGPL suitability remains a legal question.
@@ -182,10 +191,10 @@ CI run or this report does not constitute owner approval.
   `test_pb4_fix_lockout.py`, `test_pb4_fix_response_matrix.py` — IP, source
   lockout and independent role/level regressions.
 - `backend/tests/network_guard.py`, `backend/tests/unit/test_network_guard.py`,
-  `test_pb4_fix_webhook.py`, `test_compose_recovery.py`,
+  `test_pb4_fix_webhook.py`, `test_pb4_fix_output.py`, `test_compose_recovery.py`,
   `test_compose_recovery_check.py`, `test_runtime_dependencies.py`,
-  `test_security_mutations.py` — socket, crypto, recovery, runtime-lock and
-  mutation-runner regressions.
+  `test_security_mutations.py` — socket, crypto and failure-output redaction,
+  recovery, runtime-lock and mutation-runner regressions.
 - `scripts/__init__.py`, `scripts/check_compose_recovery.py`,
   `scripts/security_mutations.py` — module entry points, disposable outage
   probe and isolated curated mutation runner.

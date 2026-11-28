@@ -24,9 +24,10 @@ def test_signature_rejects_a_well_formed_incorrect_mac() -> None:
     signature = _signature(secret, timestamp, event_id, body)
     replacement = "0" if signature.reveal()[7] != "0" else "1"
     forged = Redacted("sha256=" + replacement + signature.reveal()[8:])
-    assert webhook.verify_webhook_signature(
+    verified = webhook.verify_webhook_signature(
         secret, timestamp, event_id, signature.reveal(), body, skew=60
-    ) == UUID(event_id)
+    )
+    assert verified == UUID(event_id)
     with pytest.raises(Unauthenticated):
         webhook.verify_webhook_signature(
             secret, timestamp, event_id, forged.reveal(), body, skew=60
@@ -82,8 +83,9 @@ def test_signature_uses_constant_time_digest_comparison(monkeypatch: pytest.Monk
         return original(left, right)
 
     monkeypatch.setattr(webhook.hmac, "compare_digest", spy)
-    assert webhook.verify_webhook_signature(
+    verified = webhook.verify_webhook_signature(
         secret, timestamp, event_id, signature.reveal(), body, skew=60
-    ) == UUID(event_id)
+    )
+    assert verified == UUID(event_id)
     # The test checks the primitive and byte lengths without printing the MAC.
     assert calls == [(bytes, bytes, 32, 32)]

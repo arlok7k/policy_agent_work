@@ -9,12 +9,12 @@ require final PR checks and separate owner review; see the
 [PB4-FIX Phase Report](PB4_FIX_PHASE_REPORT.md).
 
 The clean PB4-FIX baseline passed 413 tests with no IP routing. The full local
-working-tree gate subsequently passed 538 tests, Ruff, formatting, mypy and
+working-tree gate subsequently passed 542 tests, Ruff, formatting, mypy and
 OpenAPI drift checks, followed by 15/15 curated security mutants killed. The
 same independent set killed 8/15 on the clean merge; it is **not** the
 reviewer's unpublished 43-mutant set. The final local working-tree run included
-the UUID fixture-only follow-up; final PR-head checks remain necessary. The first
-post-fix push [CI run 46196978238](https://github.com/arlok7k/policy_agent_work/actions/runs/46196978238)
+the UUID and failure-output redaction follow-ups; final PR-head checks remain
+necessary. The first post-fix push [CI run 46196978238](https://github.com/arlok7k/policy_agent_work/actions/runs/46196978238)
 passed all three jobs on `a53de9f`, including actual Compose recovery, image
 inspection and the unchanged browser smoke. Docker is unavailable locally;
 final PR-head CI must still be inspected separately.
@@ -35,6 +35,7 @@ final PR-head CI must still be inspected separately.
 | PB4-FIX-10 | Local and pre-final real CI passed | Separate hash-pinned runtime lock constrained to the full CI lock; clean venv install, `pip check`, imports and absence of selected dev modules passed. The real image check passed in run 46196978238; final PR checks apply. See [DR-050](../adr/DR-050.md). |
 | PB4-FIX-11 | Implemented | Replace a secret-scanner false positive in a UUID fixture without removing any test case; 7 focused tests and repeat secret scan passed. |
 | PB4-FIX-12 | Documented; final PR checks and review required | Decisions, phase evidence, deviations, remaining risks and gate state are recorded; do not start P0. |
+| PB4-FIX-13 | Implemented | Forced failing crypto tests initially exposed throwaway token/signature values in pytest diagnostics (3 failures, 1 pass); after moving unwrapping outside assertions, the redaction and crypto suites passed 17 tests. Final full isolated gate passed 542 tests. |
 
 ## Historical PB4 task list
 

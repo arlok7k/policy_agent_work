@@ -43,9 +43,11 @@ def test_csrf_uses_constant_time_comparisons_for_both_checks(
         return original(left, right)
 
     monkeypatch.setattr(csrf.hmac, "compare_digest", spy)
-    assert csrf_matches(secret, stored, token.reveal(), token.reveal())
+    matched = csrf_matches(secret, stored, token.reveal(), token.reveal())
+    token_length = len(token.reveal())
+    assert matched
     # Compare the shapes, never the secret token or digest values.
     assert calls == [
-        (bytes, bytes, len(token.reveal()), len(token.reveal())),
+        (bytes, bytes, token_length, token_length),
         (bytes, bytes, 32, 32),
     ]
