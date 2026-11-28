@@ -49,16 +49,18 @@ def test_signature_binds_timestamp_id_and_body_independently() -> None:
             )
 
 
-@pytest.mark.parametrize(
-    "event_id",
-    [
-        "AABBCCDD-1020-4E5F-8090-AABBCCDDEEFF",
-        "aabbccdd10204e5f8090aabbccddeeff",
-        "{aabbccdd-1020-4e5f-8090-aabbccddeeff}",
-        "urn:uuid:aabbccdd-1020-4e5f-8090-aabbccddeeff",
-    ],
-)
-def test_signature_rejects_noncanonical_ids_even_when_correctly_signed(event_id: str) -> None:
+@pytest.mark.parametrize("form", ["uppercase", "compact", "braces", "urn"])
+def test_signature_rejects_noncanonical_ids_even_when_correctly_signed(form: str) -> None:
+    # Construct a deterministic UUID rather than embedding a secret-like hex string.
+    identifier = UUID(int=10)
+    canonical = str(identifier)
+    event_id = {
+        "uppercase": canonical.upper(),
+        "compact": identifier.hex,
+        "braces": f"{{{canonical}}}",
+        "urn": f"urn:uuid:{canonical}",
+    }[form]
+    assert event_id != canonical
     secret = SecretStr(Redacted.random(48).reveal())
     timestamp, body = str(int(time.time())), b"original payload"
     signature = _signature(secret, timestamp, event_id, body)
