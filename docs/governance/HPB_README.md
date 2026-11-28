@@ -63,8 +63,13 @@ curl --fail --silent --show-error http://127.0.0.1:8080/api/health
 ```
 
 Open `http://127.0.0.1:8080`. The migration container should exit successfully;
-the remaining normal services should be healthy. The explicit bootstrap creates
-ignored throwaway secret files and **refuses to overwrite** any of them. Do not
+the remaining normal services should be healthy. Long-running containers use
+`unless-stopped`; worker and Beat retry broker connections after outages, while
+HTTP publication remains fail-fast. Restart policies do not repair a merely
+unhealthy container, and the ephemeral broker can lose queued work: monitor
+health and follow the operator's recovery procedures. See [DR-049](../adr/DR-049.md).
+The explicit bootstrap creates ignored throwaway secret files and **refuses to
+overwrite** any of them. Do not
 regenerate them against a retained database: the database password is not
 rotated automatically. See [secrets guidance](../../infra/secrets/README.md).
 

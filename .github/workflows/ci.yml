@@ -103,6 +103,8 @@ jobs:
           docker compose -f infra/docker-compose.yml ps -a
       - name: Verify host and internal network boundaries
         run: python3 scripts/check_compose_isolation.py verify
+      - name: Verify broker outage recovery on the disposable stack
+        run: python3 scripts/check_compose_recovery.py --disposable
       - name: Run the real Compose Playwright smoke
         run: python3 scripts/run_compose_e2e.py --disposable
       - name: Redacted service diagnostics

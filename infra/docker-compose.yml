@@ -45,6 +45,7 @@ x-backend: &backend-base
     dockerfile: infra/Dockerfile.backend
   user: "10001:10001"
   init: true
+  restart: unless-stopped
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -70,6 +71,7 @@ services:
     image: postgres:18.6
     user: "999:999"
     init: true
+    restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
@@ -92,6 +94,7 @@ services:
     image: redis:8.2.11
     user: "999:999"
     init: true
+    restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -108,6 +111,7 @@ services:
     image: redis:8.2.11
     user: "999:999"
     init: true
+    restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -178,6 +182,7 @@ services:
       dockerfile: infra/Dockerfile.frontend
     user: "101:101"
     init: true
+    restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -207,6 +212,7 @@ services:
       dockerfile: infra/Dockerfile.e2e
     user: "10001:10001"
     init: true
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
