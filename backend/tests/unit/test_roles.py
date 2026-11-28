@@ -68,3 +68,20 @@ def test_invalid_legacy_policy_fails_closed(tmp_path: object, content: str) -> N
     path.write_text(content, encoding="utf-8")
     with pytest.raises(RuntimeError, match="invalid"):
         load_legacy_policy(path)
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        ("response_request", ("analyst", "senior_analyst", "admin")),
+        ("response_decide", ("senior_analyst", "admin")),
+        ("response_rollback", ("senior_analyst", "admin")),
+        ("response_kill_switch", ("senior_analyst", "admin")),
+    ],
+)
+def test_response_legacy_operations_have_exact_roles(
+    operation: str, expected: tuple[str, ...]
+) -> None:
+    from app.auth.legacy_policy import load_legacy_policy
+
+    assert load_legacy_policy()[operation] == expected
