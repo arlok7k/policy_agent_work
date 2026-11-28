@@ -186,6 +186,22 @@ def test_missing_or_bad_signature_has_no_side_effects_and_logs_attempt(
         logger.removeHandler(caplog.handler)
 
 
+def test_well_formed_incorrect_signature_is_rejected_without_side_effects(
+    webhook: WebhookHarness,
+) -> None:
+    body = _body()
+    headers = _headers(webhook.signing, body)
+    original = headers["X-Webhook-Signature"]
+    assert isinstance(original, Redacted)
+    replacement = "0" if original.reveal()[7] != "0" else "1"
+    forged = Redacted("sha256=" + replacement + original.reveal()[8:])
+    headers["X-Webhook-Signature"] = forged
+    response = webhook.client.post("/api/alerts/webhook", content=body, headers=headers)
+    assert response.status_code == 401
+    assert _counts(webhook) == (0, 0, 0)
+    assert_not_disclosed("Webhook rejection", response.text, webhook.signing, original, forged)
+
+
 def test_replay_and_concurrent_replay_do_not_enqueue_again(webhook: WebhookHarness) -> None:
     body = _body()
     event_id = uuid4()
