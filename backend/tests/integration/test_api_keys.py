@@ -404,3 +404,107 @@ def test_key_auth_checks_owner_activity_even_without_prior_revocation(
         assert client.get("/api/auth/me", headers=bearer(issued["secret"])).status_code == 401
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("new_role", ["analyst", "senior_analyst"])
+def test_owner_demotion_revokes_key_and_promotion_cannot_resurrect_it(
+    client: TestClient, accounts: dict[str, dict[str, object]], migrated_url: str, new_role: str
+) -> None:
+    bob = login_as(client, accounts["bob"])
+    issued = issue(client, bob)
+    secret = issued["secret"]
+    assert isinstance(secret, Redacted)
+    alice = login_as(client, accounts["alice"])
+    bob_id = str(accounts["bob"]["id"])
+    assert client.get("/api/auth/me", headers=bearer(secret)).status_code == 200
+    assert (
+        client.patch("/api/users", headers=alice, json={"id": bob_id, "role": new_role}).status_code
+        == 200
+    )
+    assert client.get("/api/auth/me", headers=bearer(secret)).status_code == 401
+    engine = create_engine(migrated_url, hide_parameters=True)
+    try:
+        with engine.connect() as db:
+            assert db.execute(text("SELECT revoked_at FROM api_keys")).scalar_one() is not None
+        assert (
+            client.patch(
+                "/api/users", headers=alice, json={"id": bob_id, "role": "admin"}
+            ).status_code
+            == 200
+        )
+        assert client.get("/api/auth/me", headers=bearer(secret)).status_code == 401
+        new_bob = login_as(client, accounts["bob"])
+        new_secret = issue(client, new_bob, "replacement")["secret"]
+        assert isinstance(new_secret, Redacted)
+        assert client.get("/api/auth/me", headers=bearer(new_secret)).status_code == 200
+        # A no-op role update must not revoke an otherwise valid new credential.
+        assert (
+            client.patch(
+                "/api/users", headers=alice, json={"id": bob_id, "role": "admin"}
+            ).status_code
+            == 200
+        )
+        assert client.get("/api/auth/me", headers=bearer(new_secret)).status_code == 200
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("change", ["analyst", "senior_analyst", "inactive"])
+def test_key_authentication_rereads_owner_role_and_activity_on_every_request(
+    client: TestClient, accounts: dict[str, dict[str, object]], migrated_url: str, change: str
+) -> None:
+    issued = issue(client, login_as(client, accounts["bob"]))
+    secret = issued["secret"]
+    assert isinstance(secret, Redacted)
+    assert client.get("/api/auth/me", headers=bearer(secret)).status_code == 200
+    engine = create_engine(migrated_url, hide_parameters=True)
+    try:
+        with engine.begin() as db:
+            if change == "inactive":
+                db.execute(
+                    text("UPDATE users SET is_active=false WHERE id=:id"),
+                    {"id": accounts["bob"]["id"]},
+                )
+            else:
+                db.execute(
+                    text(
+                        "UPDATE users SET role_id=(SELECT id FROM roles WHERE name=:role) "
+                        "WHERE id=:id"
+                    ),
+                    {"id": accounts["bob"]["id"], "role": change},
+                )
+        # This direct database change deliberately bypasses the user-update revocation path.
+        assert client.get("/api/auth/me", headers=bearer(secret)).status_code == 401
+    finally:
+        engine.dispose()
+
+
+def test_demotion_and_key_revocation_roll_back_together_when_audit_fails(
+    client: TestClient, accounts: dict[str, dict[str, object]], migrated_url: str
+) -> None:
+    issued = issue(client, login_as(client, accounts["bob"]))
+    secret = issued["secret"]
+    assert isinstance(secret, Redacted)
+    alice = login_as(client, accounts["alice"])
+    engine = create_engine(migrated_url, hide_parameters=True)
+    try:
+        with engine.begin() as db:
+            db.execute(text("REVOKE INSERT ON case_activities FROM hpb_app"))
+        result = client.patch(
+            "/api/users", headers=alice, json={"id": str(accounts["bob"]["id"]), "role": "analyst"}
+        )
+        assert result.status_code == 503
+        with engine.connect() as db:
+            role, revoked_at = db.execute(
+                text(
+                    "SELECT r.name, k.revoked_at FROM users u JOIN roles r ON r.id=u.role_id "
+                    "JOIN api_keys k ON k.owner_user_id=u.id WHERE u.id=:id"
+                ),
+                {"id": accounts["bob"]["id"]},
+            ).one()
+        assert role == "admin" and revoked_at is None
+        assert client.get("/api/auth/me", headers=bearer(secret)).status_code == 200
+    finally:
+        with engine.begin() as db:
+            db.execute(text("GRANT INSERT ON case_activities TO hpb_app"))
+        engine.dispose()
