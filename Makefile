@@ -40,3 +40,4 @@ audit:
 
 lock:
 	$(PYTHON) -m piptools compile --extra dev --generate-hashes --strip-extras --allow-unsafe --no-emit-index-url --no-emit-trusted-host --output-file=requirements.lock pyproject.toml
+	$(PYTHON) -m piptools compile --generate-hashes --strip-extras --allow-unsafe --no-emit-index-url --no-emit-trusted-host --constraint=requirements.lock --output-file=requirements-runtime.lock pyproject.toml

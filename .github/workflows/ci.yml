@@ -95,6 +95,10 @@ jobs:
           docker compose -f infra/docker-compose.yml --profile e2e config --quiet
       - name: Build and start the full stack
         run: docker compose -f infra/docker-compose.yml up --build --wait --wait-timeout 300
+      - name: Verify the backend image excludes development tools
+        run: |
+          docker compose -f infra/docker-compose.yml exec -T backend python -c \
+            'import importlib.util; assert not any(importlib.util.find_spec(name) for name in ("pytest", "ruff", "mypy", "pip_audit", "piplicenses", "detect_secrets"))'
       - name: Check proxy configuration and health
         run: |
           docker compose -f infra/docker-compose.yml exec -T nginx nginx -t
