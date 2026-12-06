@@ -1,38 +1,51 @@
 # Implementation progress
 
-**At the PB4 human gate:** The owner selected host isolation for AC-B4.3.
-The isolated Compose stack, real host/internal checks and unchanged browser
-smoke passed in [CI run 45664281012](https://github.com/arlok7k/policy_agent_work/actions/runs/45664281012)
-on `2701953`; see [DR-048](../adr/DR-048.md) and the
-[PB4 Phase Report](PB4_PHASE_REPORT.md). Final-head PR checks and the owner's
-separate baseline approval remain required. P0 has not been authorized.
+**Current phase: PB4-FIX, before the PB4 human gate.** PB4 was merged to `main`
+as `168e5df929b38c0aff69c4da1b51e5aef70593ec`; post-merge
+[CI run 46167405253](https://github.com/arlok7k/policy_agent_work/actions/runs/46167405253)
+passed. The owner explicitly did **not** approve or freeze the PB4 baseline.
+P0 is not authorized. This branch starts at that merge, and the following fixes
+require final PR checks and separate owner review; see the
+[PB4-FIX Phase Report](PB4_FIX_PHASE_REPORT.md).
 
-Current phase: **PB4 — frontend shell and infrastructure** (P0 is out of scope).
-PB3 was merged to `main` as `b9d812e4306bf47841d4ee7c9b0a21f95028c98d`; this
-branch starts at that commit. The unchanged main-branch CI run
-[43669756313](https://github.com/arlok7k/policy_agent_work/actions/runs/43669756313)
-passed its network-isolated backend and audit steps. The prior PB3 final-head
-local run passed 354 tests. The sandbox initially lacked Docker, a browser,
-Python 3.15 and disposable DB/Redis services. Disposable local Python,
-Chromium, PostgreSQL 18.6 and two Redis 8.2.11 instances were subsequently
-provisioned for non-Compose checks; Docker and a container daemon remain absent.
-The first real Compose run failed as described below; after the owner-supplied
-Nginx IPAM fix, [CI run 45268323517](https://github.com/arlok7k/policy_agent_work/actions/runs/45268323517)
-passed Compose startup, health and the backend/frontend jobs. Following two
-separate smoke failures and fixes, the complete real Compose browser smoke and
-all three CI jobs passed in [run 45632988120](https://github.com/arlok7k/policy_agent_work/actions/runs/45632988120)
-on commit `faaa63b`. After the owner-selected host-isolation change, all jobs,
-including the actual host/internal controls and unchanged smoke, passed in
-[run 45664281012](https://github.com/arlok7k/policy_agent_work/actions/runs/45664281012)
-on `2701953`. The final local no-IP backend run passed **413 tests** plus Ruff,
-formatting, mypy and OpenAPI checks. Final-head PR checks must still be green;
-the PB4 owner baseline gate has not been approved. The first isolated baseline reached Ruff,
-but local mypy failed because the locally compiled Python lacked `_sqlite3`.
-After repairing that toolchain, the unchanged backend passed **354 tests**,
-Ruff, mypy and OpenAPI in a namespace verified to have no IP route. The
-merge-head GitHub CI also remains green.
+The clean PB4-FIX baseline passed 413 tests with no IP routing. The subsequent
+coverage-gated local working tree passed 554 tests, Ruff, formatting, mypy and
+OpenAPI drift checks, followed by 15/15 curated security mutants killed. The
+same independent set killed 8/15 on the clean merge; it is **not** the
+reviewer's unpublished 43-mutant set. The final local working-tree run included
+the UUID and failure-output redaction follow-ups; final PR-head checks remain
+necessary. The first post-fix push [CI run 46196978238](https://github.com/arlok7k/policy_agent_work/actions/runs/46196978238)
+passed all three jobs on `a53de9f`, including actual Compose recovery, image
+inspection and the unchanged browser smoke. Docker is unavailable locally;
+final PR-head CI must still be inspected separately.
 
-## PB4 task list
+## PB4-FIX task list
+
+| Task | Status | Evidence and remaining review |
+|---|---|---|
+| PB4-FIX-01 | Implemented | Independent representative role/level/transition matrix and exact legacy response-role assertions; focused role and policy tests passed. This is not every possible Cartesian combination. |
+| PB4-FIX-02 | Implemented | Reject numeric, boolean and scoped response IPs and scoped safeguard networks; 24 pre-fix failures, 109 focused passes after correction. See [DR-053](../adr/DR-053.md). |
+| PB4-FIX-03 | Implemented | Revalidate key owners and atomically revoke keys on API-managed role changes; 4 pre-fix failures, 32 focused passes. Direct database writes and in-flight requests have the limits in [DR-052](../adr/DR-052.md). |
+| PB4-FIX-04 | Implemented | Correctly formatted bad HMAC, canonical UUID, binding and constant-time primitive regressions; HMAC/CSRF and webhook suites passed 28 tests. |
+| PB4-FIX-05 | Owner-selected implementation | Per-IP plus username/IP buckets; cross-IP denial reproduced before the fix, 30 focused passes afterward. Owner authorized replacing the obsolete global-lock assertion; see [DR-051](../adr/DR-051.md) for distributed-guessing and shared-IP risks. |
+| PB4-FIX-06 | Implemented | Common Python, native socket and asyncio guards, applied across simulated connector cases; 3 deliberately red guard tests, then 21 isolated passes. The guard and IP namespace are not a general syscall/Unix-socket sandbox. |
+| PB4-FIX-07 | Implemented | Missing or empty operation rules explicitly return unavailable; unit and existing contract suite passed 20 tests. |
+| PB4-FIX-08 | Implemented | Curated 15-mutant gate with explicit disposable services, no-IP preflight, invalid/skip/error handling and source-copy restoration; 22 runner/CI tests passed. |
+| PB4-FIX-09 | Local and pre-final real CI passed | Restart long-running containers and reconnect worker/Beat; preserve fail-fast HTTP publication. The real disposable broker-outage probe and unchanged smoke passed in run 46196978238; final PR checks apply. See [DR-049](../adr/DR-049.md). |
+| PB4-FIX-10 | Local and pre-final real CI passed | Separate hash-pinned runtime lock constrained to the full CI lock; clean venv install, `pip check`, imports and absence of selected dev modules passed. The real image check passed in run 46196978238; final PR checks apply. See [DR-050](../adr/DR-050.md). |
+| PB4-FIX-11 | Implemented | Replace a secret-scanner false positive in a UUID fixture without removing any test case; 7 focused tests and repeat secret scan passed. |
+| PB4-FIX-12 | Documented; final PR checks and review required | Decisions, phase evidence, deviations, remaining risks and gate state are recorded; do not start P0. |
+| PB4-FIX-13 | Implemented | Forced failing crypto tests initially exposed throwaway token/signature values in pytest diagnostics (3 failures, 1 pass); after moving unwrapping outside assertions, the redaction and crypto suites passed 17 tests. |
+| PB4-FIX-14 | Local gate passed; final CI required | The clean `b7049f5` baseline measured combined statement/branch coverage **93.17% overall, 95.53% auth, 90.36% response and 93.81% webhook**. Enforce exact floors 93%, 95%, 90%, 93% respectively; the isolated gated run passed 554 tests and 15/15 mutants. The 12 focused checker tests reject missing files, missing branch data, invalid counts and subfloor percentages. |
+| PB4-FIX-15 | Reconstructed; owner review required | Added [PB1](PB1_PHASE_REPORT.md) and [PB2](PB2_PHASE_REPORT.md) reports from original PR descriptions and Git history, marking unavailable local logs and exact owner messages not recoverable. The history cross-check also found additional PB1–PB3 R-17 migration-commit deviations; see [DR-054](../adr/DR-054.md). The secret scanner twice flagged public Git IDs in the new test; the owner chose fix and continue, retaining full-ID checks without disabling the scanner. |
+| PB4-FIX-16 | Implemented; verify final PR CI | The original bootstrap test was moved to a dependency-free cross-platform suite without dropping the non-overwrite, development-only, content and POSIX-mode checks. A simulated missing `fchmod` initially failed; afterward five tests passed locally under unittest and pytest, including a simulated Windows branch. The Windows job passed on `464aefb` in runs 47687197881 and 47687192362; the new head must also be checked. Windows chmod is not an ACL; operators must secure and verify the directory as described in [secrets guidance](../../infra/secrets/README.md). |
+| PB4-FIX-17 | Local checks passed; final CI required | Both `464aefb` CI runs failed backend audit and the combined frontend step, although Windows, Compose and backend tests passed. Hosted logs were inaccessible; local audits reported 30 `filelock` advisories and 8 npm findings, including a critical `cross-spawn` advisory. The owner chose **fix and continue**. Updated the hash-pinned development `filelock` 4.2.10→4.3.0 and frontend dev-only `cross-spawn` 7.0.6→7.1.2 and scoped `minimatch` 11.0.8→11.0.10; the runtime lock is unchanged. Local Python and npm audits now report no known vulnerabilities, hash-verified `filelock` installation passes, and frontend lint, type-check, 23 tests and build pass. Audit gates remain enabled; final CI is required. |
+
+## Historical PB4 task list
+
+The original PB4 task and follow-up entries below describe their status and
+branch at the time they were recorded. They do not supersede the current
+PB4-FIX status above or imply present baseline approval.
 
 | Task | Status | Notes |
 |---|---|---|

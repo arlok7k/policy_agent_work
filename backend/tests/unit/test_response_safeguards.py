@@ -141,3 +141,64 @@ def test_safeguard_evaluation_performs_no_file_or_socket_io(
     monkeypatch.setattr("builtins.open", forbidden)
     result = check_safeguards(_action())
     assert result.ok is True and result.reason is None
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        134744072,
+        2130706433,
+        True,
+        "134744072",
+        "0x08080808",
+        "010.010.010.010",
+        "127.1",
+        "8.8.8.8.",
+        "8.8.8.8 ",
+        "2001:4860:4860::8888%eth0",
+        "::ffff:8.8.8.8%eth0",
+        "fe80::1%eth0",
+    ],
+)
+@pytest.mark.parametrize("phase", ["request", "execute", "rollback"])
+def test_ambiguous_ip_representations_are_refused_in_every_phase(
+    address: object, phase: Phase
+) -> None:
+    action = SafeguardAction("firewall_drop", {"agent_id": "004", "ip": address}, {}, phase=phase)
+    assert check_safeguards(action).reason == "invalid_payload"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "::ffff:10.0.0.1",
+        "0000:0000:0000:0000:0000:ffff:0a00:0001",
+        "::ffff:a00:1",
+        "0:0:0:0:0:0:0:1",
+        "fe80:0000:0000:0000:0000:0000:0000:0001",
+    ],
+)
+def test_equivalent_ipv6_and_mapped_ipv4_protected_addresses_are_refused(address: str) -> None:
+    assert check_safeguards(_action(ip=address)).reason == "protected_ip"
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["8.8.8.8", "::ffff:8.8.8.8", "2001:4860:4860::8888", "2001:4860:4860:0:0:0:0:8888"],
+)
+def test_safe_ip_encodings_are_normalized_using_standard_ipaddress(address: str) -> None:
+    from ipaddress import ip_address
+
+    from app.response.catalog import CATALOG
+
+    assert check_safeguards(_action(ip=address)).ok
+    target, _ = CATALOG["firewall_drop"].validate_payload({"agent_id": "004", "ip": address}, {})
+    assert ip_address(target["ip"]) == ip_address(address)
+    assert target["ip"] == str(ip_address(address))
+
+
+@pytest.mark.parametrize("value", ["fe80::1%eth0/128", "2001:db8::%eth0/32"])
+def test_scoped_ipv6_safeguard_networks_fail_closed(value: str) -> None:
+    assert (
+        check_safeguards(_action(rules=(SafeguardRule("network", value),))).reason == "invalid_rule"
+    )

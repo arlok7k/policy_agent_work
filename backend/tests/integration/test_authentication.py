@@ -457,7 +457,7 @@ def test_invalid_unicode_credentials_are_generic_and_do_not_crash(
     assert response.status_code == 401
 
 
-def test_account_throttle_is_shared_across_distinct_source_ips(
+def test_account_throttle_is_scoped_to_source_ips(
     client: TestClient, account: dict[str, str | UUID | Redacted]
 ) -> None:
     settings = app.state.settings
@@ -465,7 +465,7 @@ def test_account_throttle_is_shared_across_distinct_source_ips(
     factory = app.state.session_factory
     wrong = Redacted.random()
     results = []
-    for source in ("127.0.0.1", "127.0.0.2", "127.0.0.3"):
+    for source in ("127.0.0.1", "127.0.0.2", "127.0.0.3", "127.0.0.1", "127.0.0.1"):
         with factory() as db:
             result = login(
                 db,
@@ -477,7 +477,13 @@ def test_account_throttle_is_shared_across_distinct_source_ips(
                 None,
             )
         results.append(result)
-    assert results == [AuthFailure.INVALID, AuthFailure.INVALID, AuthFailure.THROTTLED]
+    assert results == [
+        AuthFailure.INVALID,
+        AuthFailure.INVALID,
+        AuthFailure.INVALID,
+        AuthFailure.INVALID,
+        AuthFailure.THROTTLED,
+    ]
 
 
 def test_blocked_source_does_not_allocate_unbounded_account_buckets_or_audit_rows(

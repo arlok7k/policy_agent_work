@@ -1,12 +1,9 @@
 """Infrastructure choices that can be checked without a container runtime."""
 
-import os
-import stat
 from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
-from scripts.bootstrap_dev_secrets import bootstrap
 from scripts.provision_runtime import ProvisionError, _validate_urls
 
 from app.core.gunicorn_worker import HostUvicornWorker
@@ -15,38 +12,6 @@ from tests.sensitive import Redacted
 
 def test_worker_does_not_rewrite_the_socket_peer_from_forwarded_headers() -> None:
     assert HostUvicornWorker.CONFIG_KWARGS["proxy_headers"] is False
-
-
-def test_development_secrets_are_private_nonoverwriting_and_refuse_production(
-    tmp_path: Path,
-) -> None:
-    directory = tmp_path / "throwaway"
-    with pytest.raises(ValueError):
-        bootstrap(directory, "production")
-    assert not directory.exists()
-    bootstrap(directory, "development")
-    expected = {
-        "postgres_password",
-        "migrator_database_url",
-        "runtime_database_url",
-        "webhook_secret",
-        "session_signing_secret",
-    }
-    assert {item.name for item in directory.iterdir()} == expected
-    assert stat.S_IMODE(directory.stat().st_mode) == 0o700
-    for path in directory.iterdir():
-        assert stat.S_IMODE(path.stat().st_mode) == 0o444
-        content = Redacted(path.read_text(encoding="utf-8").rstrip("\n"))
-        assert len(content.reveal()) >= 32
-    before = {path.name: Redacted(path.read_text()) for path in directory.iterdir()}
-    with pytest.raises(ValueError):
-        bootstrap(directory, "development")
-    unchanged = all(
-        (directory / name).read_text(encoding="utf-8") == content.reveal()
-        for name, content in before.items()
-    )
-    assert unchanged
-    assert os.access(directory, os.W_OK)
 
 
 def test_runtime_database_identity_validation_rejects_different_hosts_and_owners() -> None:

@@ -1,10 +1,11 @@
 """Single immutable action catalog and strict per-action payload models."""
 
 from dataclasses import dataclass
+from ipaddress import ip_address
 from types import MappingProxyType
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress
+from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validator
 
 Level = Literal[0, 1, 2, 3]
 Mode = Literal["advisory", "automatic", "manual"]
@@ -22,6 +23,19 @@ class ValueTarget(StrictPayload):
 class FirewallTarget(StrictPayload):
     agent_id: str = Field(min_length=1)
     ip: IPvAnyAddress
+
+    @field_validator("ip", mode="before")
+    @classmethod
+    def unambiguous_ip(cls, value: object) -> str:
+        # Do not let Pydantic/ipaddress turn JSON integers or booleans into IPs.
+        # Zone identifiers are host/interface dependent and cannot be safely
+        # compared to portable safeguard networks or passed to a connector.
+        if not isinstance(value, str) or "%" in value:
+            raise ValueError("An unscoped textual IP address is required")
+        try:
+            return str(ip_address(value))
+        except ValueError:
+            raise ValueError("An unscoped textual IP address is required") from None
 
 
 class EmptyParameters(StrictPayload):

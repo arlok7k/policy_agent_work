@@ -14,7 +14,7 @@ from app.auth.models import ApiKey
 from app.core.config import Settings
 from app.core.exceptions import Unauthenticated, Unavailable
 from app.core.security import credential_digest, new_opaque_token
-from app.users.models import User
+from app.users.models import Role, User
 
 _TOKEN = re.compile(r"soc_([0-9a-f]{32})\.([A-Za-z0-9_-]{43})\Z", flags=re.ASCII)
 
@@ -51,11 +51,13 @@ def authenticate_api_key(request: Request) -> UUID:
             query = (
                 select(ApiKey)
                 .join(User, ApiKey.owner_user_id == User.id)
+                .join(Role, User.role_id == Role.id)
                 .where(
                     ApiKey.prefix == matched.group(1),
                     ApiKey.revoked_at.is_(None),
                     ApiKey.expires_at > func.clock_timestamp(),
                     User.is_active.is_(True),
+                    Role.name == "admin",
                 )
             )
             key = db.execute(query).scalar_one_or_none()

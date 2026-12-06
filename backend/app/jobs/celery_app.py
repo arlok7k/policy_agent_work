@@ -110,9 +110,12 @@ def create_celery(settings: PB2Settings, response: PB3Settings | None = None) ->
         },
         task_acks_late=True,
         task_reject_on_worker_lost=True,
+        # Consumers must survive broker outages, including startup races.
+        # HTTP producers remain fail-fast and never retry an ambiguous publish.
         task_publish_retry=False,
-        broker_connection_retry=False,
-        broker_connection_retry_on_startup=False,
+        broker_connection_retry=True,
+        broker_connection_retry_on_startup=True,
+        broker_connection_max_retries=None,
         broker_connection_timeout=settings.redis_timeout_seconds,
         broker_transport_options={
             "socket_connect_timeout": settings.redis_timeout_seconds,

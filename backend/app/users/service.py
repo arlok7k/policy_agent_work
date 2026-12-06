@@ -113,6 +113,7 @@ def update_user(
         ):
             raise Conflict()
         role = _role(db, body.role) if body.role is not None else db.get_one(Role, user.role_id)
+        role_changed = role.id != user.role_id
         if body.role is not None:
             user.role_id = role.id
         if body.is_active is not None:
@@ -125,7 +126,9 @@ def update_user(
                 .where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
                 .values(revoked_at=func.clock_timestamp())
             )
-        if body.is_active is False:
+        if body.is_active is False or role_changed:
+            # Role changes invalidate existing credentials permanently, even if
+            # the owner is later promoted again. No-op role updates leave them live.
             db.execute(
                 update(ApiKey)
                 .where(ApiKey.owner_user_id == user.id, ApiKey.revoked_at.is_(None))

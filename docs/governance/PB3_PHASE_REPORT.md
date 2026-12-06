@@ -1,5 +1,11 @@
 # PHASE REPORT — PB3: HPB response domain
 
+**Retrospective process note:** Git history also shows that migrations 006–008
+were committed or modified alongside other files, contrary to R-17's separate
+migration-commit rule. See [DR-054](../adr/DR-054.md); no waiver or baseline
+approval is implied. The earlier development-schema compatibility risk remains
+separately documented in [DR-033](../adr/DR-033.md).
+
 **Tasks completed:** PB2-FIX01; PB3-T01–T10.
 
 **Files created / modified:** See the complete path inventory and reasons below.
