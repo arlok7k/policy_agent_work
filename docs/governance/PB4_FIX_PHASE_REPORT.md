@@ -36,6 +36,8 @@ CI run or this report does not constitute owner approval.
   additional historical migration-commit deviations found during that review.
 - **PB4-FIX-16:** Make the development-secret bootstrap and its unit tests
   portable to Windows, add a real Windows CI job and document ACL limitations.
+- **PB4-FIX-17:** With owner authorization after repeated CI failures, update
+  the affected development-only dependency pins without disabling audits.
 
 ## Tests run and results
 
@@ -143,10 +145,29 @@ CI run or this report does not constitute owner approval.
   locally under both unittest and pytest. They retain the original development,
   non-overwrite, content and POSIX-mode assertions, and exercise a simulated
   Windows path, read-only attributes, LF output and redacted CLI output. A
-  restrictive POSIX umask was also checked. The new `windows-bootstrap` CI job
-  runs the same suite on real Windows; inspect final-head CI for its outcome.
-  This does not test the full backend, Docker Desktop, or Windows ACL isolation.
-- **Frontend and audits:** Local Node 22.22.3 passed `npm ci`, ESLint,
+  restrictive POSIX umask was also checked. The `windows-bootstrap` job passed
+  on `464aefb` in [PR run 47687197881](https://github.com/arlok7k/policy_agent_work/actions/runs/47687197881)
+  and [push run 47687192362](https://github.com/arlok7k/policy_agent_work/actions/runs/47687192362);
+  inspect the final head separately. This does not test the full backend, Docker
+  Desktop, or Windows ACL isolation.
+- **New dependency-audit findings:** Both CI runs on `464aefb` passed Windows,
+  Compose and the backend lint/type/coverage/test step, but failed the backend
+  audit step and combined frontend step. Hosted job logs could not be retrieved
+  in this sandbox, so their exact failure causes are not claimed from those logs.
+  Local reproduction found 30 Python advisories for `filelock==4.2.10` and 8 npm
+  findings (1 critical, 7 low) involving `cross-spawn` and `minimatch`. After
+  the owner chose **fix and continue**, the development lock moved filelock to
+  4.3.0, the frontend lock moved cross-spawn to 7.1.2, and its scoped minimatch
+  override moved to 11.0.10. No audit was disabled and the runtime lock did not
+  change. A fresh `pip-compile` verified the filelock hashes, a hash-required
+  standalone install and `pip check` passed, and `pip-audit` reported no known
+  vulnerabilities for the updated full lock. An initial manual compatibility
+  probe incorrectly applied virtualenv's Python <3.10 requirement; evaluating
+  the active Python 3.15 markers confirmed its three filelock consumers accept
+  4.3.0. Ruff and **21 focused no-IP tests** passed. Fresh `npm ci`, lint,
+  type-check, **23 tests**, build and `npm audit --audit-level=low` passed with
+  zero vulnerabilities. The final PR CI must independently rerun all gates.
+- **Earlier frontend and audits:** Local Node 22.22.3 passed `npm ci`, ESLint,
   type-check, **23 Vitest tests**, production build and `npm audit` with zero
   vulnerabilities. Vite retained a non-failing chunk-size warning. Local
   pre-commit Ruff/format/mypy hooks passed. `make audit` found no known Python
@@ -173,7 +194,7 @@ CI run or this report does not constitute owner approval.
 | HMAC, CSRF and test sensitivity | Forged-format, binding and primitive-use tests pass; curated mutants killed. Pytest redaction and disposable service/IP-namespace checks remain in force. |
 | Simulated connectors | Guarded calls across the listed connector actions/reversals pass without socket/DNS attempts; guard and namespace limitations are explicit above. |
 | Compose recovery and smaller runtime closure | Local checks and real Compose outage, image inspection and unchanged smoke passed on `a53de9f` in run 46196978238; final PR-head checks remain required. |
-| Backend, frontend, dependency and secret gates | Local gate results above; final PR CI must be inspected. |
+| Backend, frontend, dependency and secret gates | The earlier `464aefb` CI failed audit/frontend steps; targeted local audits now pass after approved dev-lock updates. Final PR CI must be inspected. |
 | Backend coverage | Branch-weighted floors: overall 93%, auth 95%, response 90%, webhook 93%; the measured baseline and local gated run exceed each. Final PR CI must be inspected. |
 | Windows bootstrap | Cross-platform unit suite and a Windows CI job cover bootstrap behavior; see final PR checks. ACL and Docker Desktop access still require operator verification. |
 | Owner reviews legacy behavior and decisions, runs stack, and explicitly approves PB4 | **Not evidenced; not approved or frozen.** |
@@ -257,6 +278,9 @@ CI run or this report does not constitute owner approval.
   on Windows.
 - `Makefile` — enforce measured pytest coverage, execute the isolated mutation
   target and regenerate both dependency locks.
+- `requirements.lock`, `frontend/package.json`, `frontend/package-lock.json`,
+  `docs/adr/DR-034.md` — update affected development-only dependency pins and
+  integrity hashes after the newly reported audit findings.
 - `backend/app/auth/throttle.py` — preserve source throttles while replacing the
   global username bucket with the owner-selected username/source pair.
 - `backend/app/auth/key_credentials.py`, `backend/app/users/service.py` —
