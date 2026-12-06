@@ -31,6 +31,9 @@ CI run or this report does not constitute owner approval.
   subprocesses to verify the failure output.
 - **PB4-FIX-14:** Measure the full backend and enforce an overall pytest-cov
   threshold plus exact, branch-weighted auth, response and webhook floors.
+- **PB4-FIX-15:** Reconstruct PB1 and PB2 phase reports from their original PR
+  descriptions and Git history, label unavailable evidence, and disclose the
+  additional historical migration-commit deviations found during that review.
 
 ## Tests run and results
 
@@ -123,6 +126,16 @@ CI run or this report does not constitute owner approval.
   mutations, along with Ruff, formatting, mypy and OpenAPI. Final PR CI remains
   required. Coverage is not a security proof and does not measure subprocess
   execution unless it is also exercised in the instrumented parent process.
+- **Historical reports:** Both new report tests first failed because the files
+  were missing, then passed. The reconstructed created-file lists were compared
+  with their PR base-to-head Git diffs (PB1 **109**, PB2 **66** paths) and their
+  relative links resolved. GitHub reported both historical PR and push runs as
+  successful at their recorded heads; historical local test counts are quoted
+  from the PR descriptions, not presented as a rerun. [DR-054](../adr/DR-054.md)
+  records migration-commit deviations found during the history cross-check. The
+  secret scanner twice flagged public Git IDs in a test; after the owner chose
+  fix and continue, the full IDs were retained as integer literals instead of
+  weakening the scanner, and the staged scan was rerun.
 - **Frontend and audits:** Local Node 22.22.3 passed `npm ci`, ESLint,
   type-check, **23 Vitest tests**, production build and `npm audit` with zero
   vulnerabilities. Vite retained a non-failing chunk-size warning. Local
@@ -166,8 +179,12 @@ CI run or this report does not constitute owner approval.
 - No migration was added in PB4-FIX. The earlier migration `009_host_settings`
   was not committed separately from PB4-T03, contrary to R-17; [DR-047](../adr/DR-047.md)
   records that existing deviation, not a waiver. Approval evidence for
-  DR-002, DR-006, DR-009 and DR-013 remains unconfirmed; the prior PB1/PB2
-  Phase Reports have not been reconstructed or falsely asserted to exist.
+  DR-002, DR-006, DR-009 and DR-013 remains unconfirmed. The prior
+  [PB1](PB1_PHASE_REPORT.md) and [PB2](PB2_PHASE_REPORT.md) reports are now
+  explicitly reconstructed from the original PR descriptions and Git history;
+  original local logs and exact owner messages are marked not recoverable.
+- [DR-054](../adr/DR-054.md) records the newly identified PB1–PB3 R-17 migration
+  commit-granularity deviations; like DR-047, it is not a waiver.
 
 ## Open risks and operational limits
 
@@ -206,8 +223,8 @@ CI run or this report does not constitute owner approval.
   `test_pb4_fix_lockout.py`, `test_pb4_fix_response_matrix.py` — IP, source
   lockout and independent role/level regressions.
 - `backend/tests/network_guard.py`, `backend/tests/unit/test_network_guard.py`,
-  `test_coverage_gate.py`, `test_pb4_fix_webhook.py`, `test_pb4_fix_output.py`,
-  `test_compose_recovery.py`,
+  `test_coverage_gate.py`, `test_historical_phase_reports.py`,
+  `test_pb4_fix_webhook.py`, `test_pb4_fix_output.py`, `test_compose_recovery.py`,
   `test_compose_recovery_check.py`, `test_runtime_dependencies.py`,
   `test_security_mutations.py` — socket, crypto and failure-output redaction,
   recovery, runtime-lock and mutation-runner regressions.
@@ -215,8 +232,9 @@ CI run or this report does not constitute owner approval.
   `scripts/check_coverage.py`, `scripts/security_mutations.py` — module entry
   points, disposable outage probe, coverage floors and curated mutation runner.
 - `requirements-runtime.lock` — hash-pinned runtime-only dependency closure.
-- `docs/adr/DR-049.md`–`DR-053.md`, `docs/governance/PB4_FIX_PHASE_REPORT.md`
-  — decision records and this report.
+- `docs/adr/DR-049.md`–`DR-054.md`, `docs/governance/PB4_FIX_PHASE_REPORT.md`,
+  `PB1_PHASE_REPORT.md`, `PB2_PHASE_REPORT.md` — decision records, this report
+  and reconstructed historical phase reports.
 
 ### Pre-existing files modified and why
 
@@ -244,8 +262,9 @@ CI run or this report does not constitute owner approval.
 - `scripts/ci_isolated_checks.py` — run curated mutations after normal checks
   inside the same no-IP namespace and disposable service bridges.
 - `docs/adr/DR-007.md`, `docs/governance/config.md`, `HPB_README.md`,
-  `PROGRESS.md` — mark superseded throttle semantics and update operator
-  configuration, guidance, progress and gate state.
+  `PROGRESS.md`, `PB3_PHASE_REPORT.md` — mark superseded throttle semantics,
+  disclose the historical migration deviation and update operator guidance,
+  progress and gate state.
 
 ## Next
 

@@ -37,6 +37,7 @@ final PR-head CI must still be inspected separately.
 | PB4-FIX-12 | Documented; final PR checks and review required | Decisions, phase evidence, deviations, remaining risks and gate state are recorded; do not start P0. |
 | PB4-FIX-13 | Implemented | Forced failing crypto tests initially exposed throwaway token/signature values in pytest diagnostics (3 failures, 1 pass); after moving unwrapping outside assertions, the redaction and crypto suites passed 17 tests. |
 | PB4-FIX-14 | Local gate passed; final CI required | The clean `b7049f5` baseline measured combined statement/branch coverage **93.17% overall, 95.53% auth, 90.36% response and 93.81% webhook**. Enforce exact floors 93%, 95%, 90%, 93% respectively; the isolated gated run passed 554 tests and 15/15 mutants. The 12 focused checker tests reject missing files, missing branch data, invalid counts and subfloor percentages. |
+| PB4-FIX-15 | Reconstructed; owner review required | Added [PB1](PB1_PHASE_REPORT.md) and [PB2](PB2_PHASE_REPORT.md) reports from original PR descriptions and Git history, marking unavailable local logs and exact owner messages not recoverable. The history cross-check also found additional PB1–PB3 R-17 migration-commit deviations; see [DR-054](../adr/DR-054.md). The secret scanner twice flagged public Git IDs in the new test; the owner chose fix and continue, retaining full-ID checks without disabling the scanner. |
 
 ## Historical PB4 task list
 
