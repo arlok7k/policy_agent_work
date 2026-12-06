@@ -34,6 +34,8 @@ CI run or this report does not constitute owner approval.
 - **PB4-FIX-15:** Reconstruct PB1 and PB2 phase reports from their original PR
   descriptions and Git history, label unavailable evidence, and disclose the
   additional historical migration-commit deviations found during that review.
+- **PB4-FIX-16:** Make the development-secret bootstrap and its unit tests
+  portable to Windows, add a real Windows CI job and document ACL limitations.
 
 ## Tests run and results
 
@@ -136,6 +138,14 @@ CI run or this report does not constitute owner approval.
   secret scanner twice flagged public Git IDs in a test; after the owner chose
   fix and continue, the full IDs were retained as integer literals instead of
   weakening the scanner, and the staged scan was rerun.
+- **Windows bootstrap:** The first dependency-free test run failed when
+  `os.fchmod` was unavailable; after the portability fix, **five tests passed**
+  locally under both unittest and pytest. They retain the original development,
+  non-overwrite, content and POSIX-mode assertions, and exercise a simulated
+  Windows path, read-only attributes, LF output and redacted CLI output. A
+  restrictive POSIX umask was also checked. The new `windows-bootstrap` CI job
+  runs the same suite on real Windows; inspect final-head CI for its outcome.
+  This does not test the full backend, Docker Desktop, or Windows ACL isolation.
 - **Frontend and audits:** Local Node 22.22.3 passed `npm ci`, ESLint,
   type-check, **23 Vitest tests**, production build and `npm audit` with zero
   vulnerabilities. Vite retained a non-failing chunk-size warning. Local
@@ -165,6 +175,7 @@ CI run or this report does not constitute owner approval.
 | Compose recovery and smaller runtime closure | Local checks and real Compose outage, image inspection and unchanged smoke passed on `a53de9f` in run 46196978238; final PR-head checks remain required. |
 | Backend, frontend, dependency and secret gates | Local gate results above; final PR CI must be inspected. |
 | Backend coverage | Branch-weighted floors: overall 93%, auth 95%, response 90%, webhook 93%; the measured baseline and local gated run exceed each. Final PR CI must be inspected. |
+| Windows bootstrap | Cross-platform unit suite and a Windows CI job cover bootstrap behavior; see final PR checks. ACL and Docker Desktop access still require operator verification. |
 | Owner reviews legacy behavior and decisions, runs stack, and explicitly approves PB4 | **Not evidenced; not approved or frozen.** |
 | P0 authorization | **Not given. Do not start P0.** |
 
@@ -202,6 +213,9 @@ CI run or this report does not constitute owner approval.
 - Existing stored numeric or scoped response IPs and scoped safety rules may
   fail closed after deployment; inspect affected pending actions and rules
   before rollout rather than rewriting data automatically.
+- Windows bootstrap does not configure or verify filesystem ACLs. Operators
+  must provision and verify private directory ACLs and actual Docker Desktop
+  access separately; the Windows unit job is not a Compose isolation test.
 - Docker Engine 28+ host isolation does not protect against root, Docker
   administrators or compromised internal services; Redis remains unauthenticated
   on that internal network. Broker data is ephemeral, so retries and restart
@@ -223,7 +237,7 @@ CI run or this report does not constitute owner approval.
   `test_pb4_fix_lockout.py`, `test_pb4_fix_response_matrix.py` — IP, source
   lockout and independent role/level regressions.
 - `backend/tests/network_guard.py`, `backend/tests/unit/test_network_guard.py`,
-  `test_coverage_gate.py`, `test_historical_phase_reports.py`,
+  `test_bootstrap_dev_secrets.py`, `test_coverage_gate.py`, `test_historical_phase_reports.py`,
   `test_pb4_fix_webhook.py`, `test_pb4_fix_output.py`, `test_compose_recovery.py`,
   `test_compose_recovery_check.py`, `test_runtime_dependencies.py`,
   `test_security_mutations.py` — socket, crypto and failure-output redaction,
@@ -238,8 +252,9 @@ CI run or this report does not constitute owner approval.
 
 ### Pre-existing files modified and why
 
-- `.github/workflows/ci.yml` — run the disposable real-broker recovery probe and
-  inspect the built image for selected developer tools.
+- `.github/workflows/ci.yml` — run the disposable real-broker recovery probe,
+  inspect the built image for selected developer tools and test the bootstrap
+  on Windows.
 - `Makefile` — enforce measured pytest coverage, execute the isolated mutation
   target and regenerate both dependency locks.
 - `backend/app/auth/throttle.py` — preserve source throttles while replacing the
@@ -261,6 +276,9 @@ CI run or this report does not constitute owner approval.
   formatting. The e2e and migration jobs remain one-shot.
 - `scripts/ci_isolated_checks.py` — run curated mutations after normal checks
   inside the same no-IP namespace and disposable service bridges.
+- `scripts/bootstrap_dev_secrets.py`, `backend/tests/unit/test_pb4_infra.py`,
+  `infra/secrets/README.md` — port the bootstrap and move its test into the
+  cross-platform suite; document Windows ACL preparation and its limitations.
 - `docs/adr/DR-007.md`, `docs/governance/config.md`, `HPB_README.md`,
   `PROGRESS.md`, `PB3_PHASE_REPORT.md` — mark superseded throttle semantics,
   disclose the historical migration deviation and update operator guidance,

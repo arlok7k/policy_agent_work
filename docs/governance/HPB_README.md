@@ -72,6 +72,9 @@ The explicit bootstrap creates ignored throwaway secret files and **refuses to
 overwrite** any of them. Do not
 regenerate them against a retained database: the database password is not
 rotated automatically. See [secrets guidance](../../infra/secrets/README.md).
+On Windows, first provision and verify the directory's NTFS ACL as described
+there; Windows chmod alone is not equivalent to POSIX access permissions. The
+Windows bootstrap test does not certify Docker Desktop or the isolation checks.
 
 `DEV_INSECURE_COOKIES=true` selects separate non-Secure development cookie names
 for HTTP only; it is rejected outside development. Without this explicit opt-in,

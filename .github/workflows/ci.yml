@@ -56,6 +56,16 @@ jobs:
       - name: Dependency, license, and secret scans
         run: make audit PYTHON=python
 
+  windows-bootstrap:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.15.2'
+      - name: Test development-secret bootstrap on Windows
+        run: python -m unittest -v backend.tests.unit.test_bootstrap_dev_secrets
+
   frontend:
     runs-on: ubuntu-latest
     steps:
