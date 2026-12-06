@@ -50,6 +50,9 @@ testpaths = ["backend/tests"]
 pythonpath = ["backend"]
 addopts = "--strict-markers --tb=short"
 
+[tool.coverage.report]
+precision = 2
+
 [tool.ruff]
 target-version = "py315"
 line-length = 100

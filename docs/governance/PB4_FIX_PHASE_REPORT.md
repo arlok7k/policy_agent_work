@@ -29,6 +29,8 @@ CI run or this report does not constitute owner approval.
 - **PB4-FIX-13:** Keep throwaway CSRF tokens and HMAC signatures out of failing
   pytest assertion diagnostics, and force the actual crypto tests to fail in
   subprocesses to verify the failure output.
+- **PB4-FIX-14:** Measure the full backend and enforce an overall pytest-cov
+  threshold plus exact, branch-weighted auth, response and webhook floors.
 
 ## Tests run and results
 
@@ -107,8 +109,20 @@ CI run or this report does not constitute owner approval.
   scripts/ci_isolated_checks.py --postgres-port 15432 --broker-port 16379
   --cache-port 16380` passed Ruff, formatting, mypy, OpenAPI and **542 tests**,
   then killed **15/15** curated mutations in the same no-IP namespace. The
-  final local working-tree run included the UUID and output-redaction follow-ups;
-  inspect final PR-head CI separately.
+  local run included the UUID and output-redaction follow-ups.
+- **Coverage follow-up:** On clean `b7049f5`, `pytest --cov=app --cov-branch`
+  measured **93.17%** overall (3735/4009 opportunities), **95.53%** auth
+  (684/716), **90.36%** response (1012/1120) and **93.81%** webhook (91/97).
+  The numerator and denominator combine covered/executable statements and
+  covered/possible branches. The respective rounded-down floors are **93%, 95%,
+  90% and 93%**. `make test`, invoked inside `scripts/ci_isolated_checks.py`,
+  now uses `--cov-fail-under=93` and verifies all application source files and
+  each area using exact integer comparisons. The first checker/wiring tests
+  failed before implementation; afterward **12 passed**. The full isolated
+  coverage-gated run passed **554 tests**, all four floors and **15/15** curated
+  mutations, along with Ruff, formatting, mypy and OpenAPI. Final PR CI remains
+  required. Coverage is not a security proof and does not measure subprocess
+  execution unless it is also exercised in the instrumented parent process.
 - **Frontend and audits:** Local Node 22.22.3 passed `npm ci`, ESLint,
   type-check, **23 Vitest tests**, production build and `npm audit` with zero
   vulnerabilities. Vite retained a non-failing chunk-size warning. Local
@@ -137,6 +151,7 @@ CI run or this report does not constitute owner approval.
 | Simulated connectors | Guarded calls across the listed connector actions/reversals pass without socket/DNS attempts; guard and namespace limitations are explicit above. |
 | Compose recovery and smaller runtime closure | Local checks and real Compose outage, image inspection and unchanged smoke passed on `a53de9f` in run 46196978238; final PR-head checks remain required. |
 | Backend, frontend, dependency and secret gates | Local gate results above; final PR CI must be inspected. |
+| Backend coverage | Branch-weighted floors: overall 93%, auth 95%, response 90%, webhook 93%; the measured baseline and local gated run exceed each. Final PR CI must be inspected. |
 | Owner reviews legacy behavior and decisions, runs stack, and explicitly approves PB4 | **Not evidenced; not approved or frozen.** |
 | P0 authorization | **Not given. Do not start P0.** |
 
@@ -191,13 +206,14 @@ CI run or this report does not constitute owner approval.
   `test_pb4_fix_lockout.py`, `test_pb4_fix_response_matrix.py` — IP, source
   lockout and independent role/level regressions.
 - `backend/tests/network_guard.py`, `backend/tests/unit/test_network_guard.py`,
-  `test_pb4_fix_webhook.py`, `test_pb4_fix_output.py`, `test_compose_recovery.py`,
+  `test_coverage_gate.py`, `test_pb4_fix_webhook.py`, `test_pb4_fix_output.py`,
+  `test_compose_recovery.py`,
   `test_compose_recovery_check.py`, `test_runtime_dependencies.py`,
   `test_security_mutations.py` — socket, crypto and failure-output redaction,
   recovery, runtime-lock and mutation-runner regressions.
 - `scripts/__init__.py`, `scripts/check_compose_recovery.py`,
-  `scripts/security_mutations.py` — module entry points, disposable outage
-  probe and isolated curated mutation runner.
+  `scripts/check_coverage.py`, `scripts/security_mutations.py` — module entry
+  points, disposable outage probe, coverage floors and curated mutation runner.
 - `requirements-runtime.lock` — hash-pinned runtime-only dependency closure.
 - `docs/adr/DR-049.md`–`DR-053.md`, `docs/governance/PB4_FIX_PHASE_REPORT.md`
   — decision records and this report.
@@ -206,7 +222,8 @@ CI run or this report does not constitute owner approval.
 
 - `.github/workflows/ci.yml` — run the disposable real-broker recovery probe and
   inspect the built image for selected developer tools.
-- `Makefile` — execute the isolated mutation target and regenerate both locks.
+- `Makefile` — enforce measured pytest coverage, execute the isolated mutation
+  target and regenerate both dependency locks.
 - `backend/app/auth/throttle.py` — preserve source throttles while replacing the
   global username bucket with the owner-selected username/source pair.
 - `backend/app/auth/key_credentials.py`, `backend/app/users/service.py` —

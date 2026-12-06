@@ -198,7 +198,10 @@ npm audit --audit-level=low
 For backend checks, install the hash-locked Python 3.15 dependencies and use
 `make check` and `make audit`. The backend image uses the separate hash-pinned
 `requirements-runtime.lock` without developer tools; `make lock` regenerates it
-against the full CI lock. See [DR-050](../adr/DR-050.md).
+against the full CI lock. See [DR-050](../adr/DR-050.md). `make test` reports
+statement and branch coverage and enforces the measured overall 93% floor plus
+95% auth, 90% response and 93% webhook floors. All application source files
+must appear in the report; focused pytest invocations do not replace this gate.
 Integration/migration tests require explicitly
 marked **disposable** PostgreSQL and two Redis instances. The CI-equivalent
 `scripts/ci_isolated_checks.py` additionally requires Linux namespace support,
